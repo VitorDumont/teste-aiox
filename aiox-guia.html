@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Guia AIOX — Como o framework funciona</title>
+<style>
+  :root{
+    --bg:#eef3f8;
+    --bg-panel:#ffffff;
+    --grid-line:rgba(24,74,120,0.09);
+    --ink:#14324f;
+    --ink-dim:#48607c;
+    --accent:#1f6fb2;
+    --accent-2:#c97f1f;
+    --rule:#b9cee0;
+    --code-bg:#e2ebf3;
+    --code-ink:#0e3a5c;
+    --shadow:rgba(20,50,79,0.14);
+    --ok:#2f7d4f;
+    --bad:#b64a3a;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a2036;
+      --bg-panel:#0f2e52;
+      --grid-line:rgba(160,210,255,0.08);
+      --ink:#dbe9f7;
+      --ink-dim:#93b2cf;
+      --accent:#72c5ff;
+      --accent-2:#f0b25a;
+      --rule:#2c5478;
+      --code-bg:#0a2138;
+      --code-ink:#bfe0ff;
+      --shadow:rgba(0,0,0,0.45);
+      --ok:#6fd39a;
+      --bad:#f28c7a;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0a2036; --bg-panel:#0f2e52; --grid-line:rgba(160,210,255,0.08);
+    --ink:#dbe9f7; --ink-dim:#93b2cf; --accent:#72c5ff; --accent-2:#f0b25a;
+    --rule:#2c5478; --code-bg:#0a2138; --code-ink:#bfe0ff; --shadow:rgba(0,0,0,0.45);
+    --ok:#6fd39a; --bad:#f28c7a;
+  }
+  :root[data-theme="light"]{
+    --bg:#eef3f8; --bg-panel:#ffffff; --grid-line:rgba(24,74,120,0.09);
+    --ink:#14324f; --ink-dim:#48607c; --accent:#1f6fb2; --accent-2:#c97f1f;
+    --rule:#b9cee0; --code-bg:#e2ebf3; --code-ink:#0e3a5c; --shadow:rgba(20,50,79,0.14);
+    --ok:#2f7d4f; --bad:#b64a3a;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto;} }
+
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+
+  a{ color:var(--accent); }
+  ::selection{ background:var(--accent); color:var(--bg-panel); }
+
+  :focus-visible{
+    outline:2px solid var(--accent);
+    outline-offset:3px;
+  }
+
+  h1,h2,h3{
+    font-family:-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    font-stretch:condensed;
+    font-weight:800;
+    letter-spacing:-0.01em;
+    text-wrap:balance;
+    margin:0;
+    color:var(--ink);
+  }
+
+  .eyebrow{
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:0.72rem;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:600;
+  }
+
+  code, .mono, .tree{
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+
+  p{ max-width:62ch; color:var(--ink-dim); }
+  p.wide{ max-width:74ch; }
+
+  /* ---------- layout: sheets ---------- */
+  .deck{
+    scroll-snap-type:y proximity;
+  }
+  .sheet{
+    position:relative;
+    min-height:100dvh;
+    scroll-snap-align:start;
+    padding:5.5rem 6rem 4.5rem 6.5rem;
+    border-bottom:1px solid var(--rule);
+    background-image:
+      repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 32px);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:1.6rem;
+  }
+  .sheet::before, .sheet::after{
+    content:"";
+    position:absolute;
+    top:1.4rem;
+    width:14px; height:14px;
+    border-left:2px solid var(--rule);
+    border-top:2px solid var(--rule);
+  }
+  .sheet::before{ left:1.4rem; }
+  .sheet::after{ right:1.4rem; transform:rotate(90deg); }
+
+  .title-block{
+    position:absolute;
+    right:1.6rem;
+    bottom:1.4rem;
+    display:flex;
+    align-items:center;
+    gap:0.7rem;
+    padding:0.5rem 0.9rem;
+    border:1px solid var(--rule);
+    background:var(--bg-panel);
+    box-shadow:0 2px 10px var(--shadow);
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    font-size:0.7rem;
+    color:var(--ink-dim);
+  }
+  .title-block .tb-no{
+    color:var(--accent);
+    font-weight:700;
+    border-right:1px solid var(--rule);
+    padding-right:0.7rem;
+  }
+  .title-block .tb-doc{ color:var(--accent-2); }
+
+  .sheet-inner{ max-width:1080px; }
+  .sheet-inner.wide{ max-width:1220px; }
+
+  /* ---------- nav rail ---------- */
+  .railnav{
+    position:fixed;
+    left:0; top:0; bottom:0;
+    width:2.6rem;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:0.15rem;
+    background:var(--bg-panel);
+    border-right:1px solid var(--rule);
+    z-index:50;
+  }
+  .railnav a{
+    display:block;
+    width:2rem; height:1.6rem;
+    line-height:1.6rem;
+    text-align:center;
+    font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+    font-size:0.68rem;
+    color:var(--ink-dim);
+    text-decoration:none;
+    border-left:2px solid transparent;
+  }
+  .railnav a.active{
+    color:var(--accent);
+    border-left:2px solid var(--accent);
+    font-weight:700;
+  }
+  .railnav a:hover{ color:var(--accent); }
+
+  .theme-toggle{
+    position:fixed;
+    right:1.2rem;
+    top:1.1rem;
+    z-index:60;
+    font-family:ui-monospace,monospace;
+    font-size:0.68rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    background:var(--bg-panel);
+    border:1px solid var(--rule);
+    padding:0.35rem 0.6rem;
+    cursor:pointer;
+  }
+  .theme-toggle:hover{ color:var(--accent); }
+
+  /* ---------- generic components ---------- */
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:2.4rem; align-items:start; }
+  .grid3{ display:grid; grid-template-columns:repeat(3,1fr); gap:1.4rem; }
+  @media (max-width:900px){ .grid2, .grid3{ grid-template-columns:1fr; } }
+
+  .scrollx{ overflow-x:auto; max-width:100%; }
+  table{ border-collapse:collapse; width:100%; font-size:0.92rem; }
+  table caption{ text-align:left; margin-bottom:0.4rem; }
+  th,td{
+    text-align:left;
+    padding:0.55rem 0.9rem;
+    border-bottom:1px solid var(--rule);
+    vertical-align:top;
+  }
+  th{
+    font-family:ui-monospace,monospace;
+    font-size:0.7rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:600;
+    border-bottom:1px solid var(--accent);
+  }
+  td.mono, td code{ color:var(--code-ink); font-size:0.85rem; }
+  td.num, th.num{ font-variant-numeric:tabular-nums; }
+
+  .card{
+    border:1px solid var(--rule);
+    background:var(--bg-panel);
+    padding:1.1rem 1.3rem;
+    box-shadow:0 1px 6px var(--shadow);
+  }
+  .card h3{ font-size:1rem; margin-bottom:0.3rem; }
+  .card p{ margin:0; font-size:0.9rem; }
+
+  .pre{
+    background:var(--code-bg);
+    color:var(--code-ink);
+    border:1px solid var(--rule);
+    padding:1rem 1.2rem;
+    font-size:0.84rem;
+    line-height:1.65;
+    white-space:pre;
+    overflow-x:auto;
+  }
+
+  .tag{
+    display:inline-block;
+    font-family:ui-monospace,monospace;
+    font-size:0.68rem;
+    letter-spacing:0.05em;
+    padding:0.15rem 0.5rem;
+    border:1px solid currentColor;
+  }
+  .tag.block{ color:var(--bad); }
+  .tag.warn{ color:var(--accent-2); }
+  .tag.info{ color:var(--ink-dim); }
+  .tag.ok{ color:var(--ok); }
+
+  .divider{ height:1px; background:var(--rule); margin:0.4rem 0; }
+
+  .cover-title{
+    font-size:clamp(3rem, 9vw, 6.2rem);
+    line-height:0.92;
+  }
+  .cover-sub{ font-size:1.15rem; color:var(--ink-dim); max-width:52ch; }
+
+  .index-list{ columns:2; column-gap:2.4rem; margin-top:0.6rem; }
+  .index-list a{
+    display:flex; gap:0.7rem; align-items:baseline;
+    padding:0.32rem 0; text-decoration:none;
+    border-bottom:1px dotted var(--rule);
+    break-inside:avoid;
+  }
+  .index-list .n{ font-family:ui-monospace,monospace; color:var(--accent); font-weight:700; width:1.6rem; }
+  .index-list .t{ color:var(--ink); font-size:0.92rem; }
+  .index-list a:hover .t{ color:var(--accent); }
+
+  footer.end{
+    text-align:left;
+    color:var(--ink-dim);
+    font-size:0.8rem;
+  }
+
+  @media print{
+    .railnav, .theme-toggle{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" type="button">tema</button>
+
+<nav class="railnav" id="railnav" aria-label="Navegação de folhas">
+  <a href="#s00" data-n="00">00</a>
+  <a href="#s01" data-n="01">01</a>
+  <a href="#s02" data-n="02">02</a>
+  <a href="#s03" data-n="03">03</a>
+  <a href="#s04" data-n="04">04</a>
+  <a href="#s05" data-n="05">05</a>
+  <a href="#s06" data-n="06">06</a>
+  <a href="#s07" data-n="07">07</a>
+  <a href="#s08" data-n="08">08</a>
+  <a href="#s09" data-n="09">09</a>
+  <a href="#s10" data-n="10">10</a>
+  <a href="#s11" data-n="11">11</a>
+  <a href="#s12" data-n="12">12</a>
+  <a href="#s13" data-n="13">13</a>
+  <a href="#s14" data-n="14">14</a>
+  <a href="#s15" data-n="15">15</a>
+</nav>
+
+<main class="deck">
+
+  <!-- 00 — CAPA / ÍNDICE -->
+  <section class="sheet" id="s00">
+    <div class="sheet-inner">
+      <div class="eyebrow">Synkra AIOX — conjunto de folhas técnicas</div>
+      <h1 class="cover-title">AIOX</h1>
+      <p class="cover-sub">AI-Orchestrated System for Full Stack Development — um meta-framework que orquestra agentes de IA através de stories, agentes com autoridade definida e workflows determinísticos.</p>
+      <div class="divider"></div>
+      <div class="index-list">
+        <a href="#s01"><span class="n">01</span><span class="t">O que é o AIOX</span></a>
+        <a href="#s02"><span class="n">02</span><span class="t">Estrutura de .aiox-core/</span></a>
+        <a href="#s03"><span class="n">03</span><span class="t">As 4 camadas — L1 a L4</span></a>
+        <a href="#s04"><span class="n">04</span><span class="t">Constitution — princípios</span></a>
+        <a href="#s05"><span class="n">05</span><span class="t">Os agentes</span></a>
+        <a href="#s06"><span class="n">06</span><span class="t">Autoridade &amp; delegação</span></a>
+        <a href="#s07"><span class="n">07</span><span class="t">Squads</span></a>
+        <a href="#s08"><span class="n">08</span><span class="t">Skills — o que são</span></a>
+        <a href="#s09"><span class="n">09</span><span class="t">Skills — catálogo</span></a>
+        <a href="#s10"><span class="n">10</span><span class="t">O core — motor interno</span></a>
+        <a href="#s11"><span class="n">11</span><span class="t">Os 4 workflows</span></a>
+        <a href="#s12"><span class="n">12</span><span class="t">Criando um projeto</span></a>
+        <a href="#s13"><span class="n">13</span><span class="t">Onde tudo fica</span></a>
+        <a href="#s14"><span class="n">14</span><span class="t">O que sobe pro git</span></a>
+        <a href="#s15"><span class="n">15</span><span class="t">Referência rápida</span></a>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">00</span><span>CAPA · ÍNDICE</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 01 — O QUE É -->
+  <section class="sheet" id="s01">
+    <div class="sheet-inner grid2">
+      <div>
+        <div class="eyebrow">Visão geral</div>
+        <h2 style="font-size:2rem;margin-top:0.3rem;">O que é o AIOX</h2>
+        <p class="wide">Framework que organiza o desenvolvimento de software em torno de <strong>stories</strong> e <strong>agentes especializados</strong> — cada um com autoridade e escopo bem definidos, conectados por workflows determinísticos e por uma Constitution com princípios não-negociáveis.</p>
+        <p class="wide">Não é uma UI nem um produto fechado: é uma pasta <code>.aiox-core/</code> instalada dentro do seu próprio projeto, mais um conjunto de agentes/skills projetados para a sua IDE (Claude Code, Cursor, Gemini, etc.).</p>
+      </div>
+      <div>
+        <div class="eyebrow">As duas inovações-chave</div>
+        <div style="display:flex;flex-direction:column;gap:0.9rem;margin-top:0.6rem;">
+          <div class="card">
+            <h3>1 · Planejamento agêntico</h3>
+            <p>Agentes dedicados (<code>analyst</code>, <code>pm</code>, <code>architect</code>, <code>ux-expert</code>) colaboram com você para produzir PRD e Arquitetura consistentes, com refinamento human-in-the-loop.</p>
+          </div>
+          <div class="card">
+            <h3>2 · Desenvolvimento contextualizado</h3>
+            <p>O <code>sm</code> transforma esses planos em <em>stories</em> hiperdetalhadas — com todo o contexto, critérios de aceite e orientação arquitetural embutidos — para que o <code>dev</code> nunca precise adivinhar.</p>
+          </div>
+        </div>
+        <p style="margin-top:0.6rem;">Isso elimina os dois maiores problemas do desenvolvimento assistido por IA: <strong>inconsistência de planejamento</strong> e <strong>perda de contexto</strong>.</p>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">01</span><span>VISÃO GERAL</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 02 — ESTRUTURA DE PASTAS -->
+  <section class="sheet" id="s02">
+    <div class="sheet-inner wide grid2">
+      <div>
+        <div class="eyebrow">Anatomia do framework</div>
+        <h2 style="font-size:2rem;margin-top:0.3rem;">Dentro de <code style="font-size:1.5rem;">.aiox-core/</code></h2>
+        <p class="wide">É a pasta instalada no seu projeto que carrega o framework inteiro — motor, agentes, tasks, skills e configuração. Cada subpasta tem um papel fixo:</p>
+      </div>
+      <div class="pre tree">.aiox-core/
+├── cli/              → comandos `aiox &lt;comando&gt;`
+├── core/             → motor do framework (protegido, L1)
+├── development/      → agents, tasks, skills, workflows,
+│                        checklists, templates (L2)
+├── data/             → knowledge base, presets de stack,
+│                        tool registry (L3, mutável)
+├── product/          → templates de documentos (PRD, arch,
+│                        story), checklists de produto,
+│                        engine de renderização de templates
+├── docs/standards/   → specs internas do próprio framework
+├── elicitation/       → motor de perguntas interativas
+├── infrastructure/    → scripts de infraestrutura
+├── manifests/, schemas/, scripts/,
+│   workflow-intelligence/, monitor/, presets/
+├── constitution.md   → princípios inegociáveis + gates
+├── core-config.yaml  → configuração central do projeto
+├── user-guide.md      → guia do usuário
+└── install-manifest.yaml → metadados da instalação</div>
+    </div>
+    <div class="title-block"><span class="tb-no">02</span><span>ESTRUTURA DE PASTAS</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 03 — CAMADAS L1-L4 -->
+  <section class="sheet" id="s03">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Fronteira framework × projeto</div>
+      <h2 style="font-size:2rem;margin-top:0.3rem;">4 camadas de mutabilidade — L1 a L4</h2>
+      <p class="wide">O AIOX separa o que é <em>framework</em> do que é <em>seu projeto</em> através de 4 camadas. Regras de <code>deny</code> em <code>.claude/settings.json</code> reforçam isso de forma determinística — não é apenas convenção.</p>
+      <div class="scrollx">
+        <table>
+          <thead><tr><th>Camada</th><th>Mutabilidade</th><th>Paths</th><th>Notas</th></tr></thead>
+          <tbody>
+            <tr><td><strong>L1</strong> Framework Core</td><td><span class="tag block">NUNCA modificar</span></td><td class="mono"><code>.aiox-core/core/</code>, <code>constitution.md</code>, <code>bin/aiox.js</code></td><td>Bloqueado por deny rules</td></tr>
+            <tr><td><strong>L2</strong> Framework Templates</td><td><span class="tag block">NUNCA modificar</span> (extend-only)</td><td class="mono"><code>development/tasks/</code>, <code>templates/</code>, <code>checklists/</code>, <code>workflows/</code>, <code>infrastructure/</code></td><td>Estender, nunca sobrescrever</td></tr>
+            <tr><td><strong>L3</strong> Project Config</td><td><span class="tag warn">Mutável</span> (exceções)</td><td class="mono"><code>data/</code>, <code>agents/*/MEMORY.md</code>, <code>core-config.yaml</code></td><td>Allow rules liberam</td></tr>
+            <tr><td><strong>L4</strong> Project Runtime</td><td><span class="tag ok">SEMPRE modificar</span></td><td class="mono"><code>docs/stories/</code>, <code>packages/</code>, <code>squads/</code>, <code>tests/</code></td><td>É o trabalho do seu time</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="wide">Toggle: <code>core-config.yaml</code> → <code>boundary.frameworkProtection: true|false</code>. Ligado por padrão para projetos; desligado apenas por quem contribui para o próprio framework.</p>
+    </div>
+    <div class="title-block"><span class="tb-no">03</span><span>CAMADAS L1–L4</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 04 — CONSTITUTION -->
+  <section class="sheet" id="s04">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Governança</div>
+      <h2 style="font-size:2rem;margin-top:0.3rem;">Constitution — princípios inegociáveis</h2>
+      <p class="wide">Todo agente, task e workflow deve respeitar estes artigos. Violações são bloqueadas automaticamente por <em>gates</em>, com três níveis de severidade: <span class="tag block">BLOCK</span> impede a execução, <span class="tag warn">WARN</span> alerta e deixa continuar, <span class="tag info">INFO</span> apenas reporta.</p>
+      <div class="scrollx">
+        <table>
+          <thead><tr><th class="num">Art.</th><th>Princípio</th><th>Severidade</th><th>Essência</th></tr></thead>
+          <tbody>
+            <tr><td class="num">I</td><td>CLI First</td><td><span class="tag block">NON-NEGOTIABLE</span></td><td>O CLI é a fonte da verdade; UI nunca controla ou decide.</td></tr>
+            <tr><td class="num">II</td><td>Agent Authority</td><td><span class="tag block">NON-NEGOTIABLE</span></td><td>Cada agente tem autoridades exclusivas que não podem ser violadas.</td></tr>
+            <tr><td class="num">III</td><td>Story-Driven Development</td><td><span class="tag warn">MUST</span></td><td>Nenhum código é escrito sem uma story válida associada.</td></tr>
+            <tr><td class="num">IV</td><td>No Invention</td><td><span class="tag warn">MUST</span></td><td>Toda spec deriva de requisitos (FR/NFR/CON) — nunca inventa features.</td></tr>
+            <tr><td class="num">V</td><td>Quality First</td><td><span class="tag warn">MUST</span></td><td>lint, typecheck, test e build devem passar; CodeRabbit sem CRITICAL.</td></tr>
+            <tr><td class="num">VI</td><td>Absolute Imports</td><td><span class="tag info">SHOULD</span></td><td>Imports com alias <code>@/</code>, evitar <code>../../../</code>.</td></tr>
+            <tr><td class="num">XI</td><td>Squad-First Portability</td><td><span class="tag block">NON-NEGOTIABLE</span></td><td><code>squads/</code> é a fonte de verdade; projeções por IDE são derivadas.</td></tr>
+            <tr><td class="num">XII</td><td>Model Governance</td><td><span class="tag warn">MUST</span></td><td>Budget ceiling, routing por @devops, story binding, scan de prompt injection.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">04</span><span>CONSTITUTION</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 05 — AGENTES -->
+  <section class="sheet" id="s05">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Quem faz o quê</div>
+      <h2 style="font-size:2rem;margin-top:0.3rem;">Os agentes</h2>
+      <p class="wide">Ativados com <code>@nome-do-agente</code> ou <code>/AIOX:agents:nome</code>. Comandos internos de cada agente usam o prefixo <code>*</code> (ex.: <code>*help</code>, <code>*create-story</code>).</p>
+      <div class="scrollx">
+        <table>
+          <thead><tr><th>Agente</th><th>Persona</th><th>Escopo</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><code>@dev</code></td><td>Dex</td><td>Implementação de código</td></tr>
+            <tr><td class="mono"><code>@qa</code></td><td>Quinn</td><td>Testes, qualidade, veredito do QA gate</td></tr>
+            <tr><td class="mono"><code>@architect</code></td><td>Aria</td><td>Arquitetura, stack tecnológico, padrões</td></tr>
+            <tr><td class="mono"><code>@pm</code></td><td>Morgan</td><td>Product management, épicos, spec pipeline</td></tr>
+            <tr><td class="mono"><code>@po</code></td><td>Pax</td><td>Product owner — valida stories, gerencia backlog</td></tr>
+            <tr><td class="mono"><code>@sm</code></td><td>River</td><td>Scrum master — cria stories a partir do épico</td></tr>
+            <tr><td class="mono"><code>@analyst</code></td><td>Alex</td><td>Pesquisa, briefing, análise de requisitos</td></tr>
+            <tr><td class="mono"><code>@data-engineer</code></td><td>Dara</td><td>Database design, RLS, migrations</td></tr>
+            <tr><td class="mono"><code>@ux-design-expert</code></td><td>Uma</td><td>UX/UI, fluxos de usuário</td></tr>
+            <tr><td class="mono"><code>@devops</code></td><td>Gage</td><td>CI/CD, git push, PR e MCP — <strong>exclusivo</strong></td></tr>
+            <tr><td class="mono"><code>@aiox-master</code></td><td>Orion</td><td>Governança do framework, orquestração cross-agent</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">05</span><span>OS AGENTES</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 06 — AUTORIDADE E DELEGAÇÃO -->
+  <section class="sheet" id="s06">
+    <div class="sheet-inner wide grid2">
+      <div>
+        <div class="eyebrow">Matriz de delegação</div>
+        <h2 style="font-size:1.9rem;margin-top:0.3rem;">Autoridade &amp; delegação</h2>
+        <p class="wide">Nenhum agente pode assumir a autoridade de outro. Quando uma tarefa está fora do escopo, o agente <strong>delega</strong> — nunca executa por conta própria.</p>
+        <div class="scrollx">
+          <table>
+            <thead><tr><th>Operação</th><th>Exclusivo de</th></tr></thead>
+            <tbody>
+              <tr><td><code>git push</code> / <code>--force</code></td><td>@devops</td></tr>
+              <tr><td><code>gh pr create</code> / <code>merge</code></td><td>@devops</td></tr>
+              <tr><td>Adicionar/remover MCP</td><td>@devops</td></tr>
+              <tr><td><code>*create-epic</code> / <code>*execute-epic</code></td><td>@pm</td></tr>
+              <tr><td><code>*validate-story-draft</code></td><td>@po</td></tr>
+              <tr><td><code>*draft</code> / <code>*create-story</code></td><td>@sm</td></tr>
+              <tr><td>Decisões de arquitetura</td><td>@architect</td></tr>
+              <tr><td>DDL detalhado, RLS, migrations</td><td>@data-engineer</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="eyebrow">Fluxo padrão de uma story</div>
+        <div class="pre" style="margin-top:0.6rem;">@sm  *draft
+   │  cria a story a partir do épico
+   ▼
+@po  *validate-story-draft
+   │  checklist de 10 pontos → GO / NO-GO
+   ▼
+@dev  *develop
+   │  implementa; CodeRabbit self-healing
+   ▼
+@qa  *qa-gate
+   │  PASS / CONCERNS / FAIL / WAIVED
+   ▼
+@devops  *push
+      cria PR, faz push, gerencia release</div>
+        <p style="margin-top:0.5rem;">@dev pode <code>git add/commit/status/branch</code> localmente, mas <strong>nunca</strong> <code>push</code> ou abrir PR — isso é sempre delegado a @devops.</p>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">06</span><span>AUTORIDADE &amp; DELEGAÇÃO</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 07 — SQUADS -->
+  <section class="sheet" id="s07">
+    <div class="sheet-inner wide grid2">
+      <div>
+        <div class="eyebrow">Artigo XI — Squad-First Portability</div>
+        <h2 style="font-size:1.9rem;margin-top:0.3rem;">Squads</h2>
+        <p class="wide"><strong>Squads</strong> são pacotes de expansão — metodologias ou conjuntos de agentes/tasks extras que você escolhe instalar (ex.: <code>hybrid-ops</code>, <code>expansion-creator</code>, <code>aiox-infrastructure-devops</code>, <code>meeting-notes</code>).</p>
+        <p class="wide">A pasta <code>squads/{squad}/</code> é a <strong>fonte de verdade (SOT)</strong> de tudo que é executável. As projeções por IDE (<code>.claude/skills/</code>, <code>.codex/</code>, <code>.gemini/</code>, <code>.grok/</code>) são sempre <strong>derivadas</strong> — nunca o contrário.</p>
+        <div class="pre" style="margin-top:0.4rem;">squads/{squad}/  (SOT)
+        │
+        ├──▶ .claude/skills/   (projeção Claude)
+        ├──▶ .codex/           (projeção Codex)
+        ├──▶ .gemini/          (projeção Gemini)
+        └──▶ .grok/            (projeção Grok, e futuros runtimes)</div>
+        <p style="margin-top:0.4rem;">Sincronização é sempre <code>squads/</code> → projeção. Editar a projeção diretamente é um cheiro de host-lock — o valor do AIOX está no processo, não na IDE.</p>
+      </div>
+      <div>
+        <div class="eyebrow">Anatomia de um squad</div>
+        <div class="pre" style="margin-top:0.6rem;">squads/meu-squad/
+├── squad.yaml           → manifesto do squad
+├── agents/
+│   └── example-agent.yaml
+├── tasks/
+│   └── example-task.yaml
+├── templates/
+│   └── example-template.md
+├── workflows/
+│   └── example-workflow.yaml
+├── tests/
+│   └── example-agent.test.js
+├── package.json
+└── README.md</div>
+        <p style="margin-top:0.6rem;">Cada squad funciona independente de qual runtime o invoca — Claude, Codex, Gemini, Grok ou um host futuro.</p>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">07</span><span>SQUADS</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 08 — SKILLS: O QUE SÃO -->
+  <section class="sheet" id="s08">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Progressive disclosure</div>
+      <h2 style="font-size:2rem;margin-top:0.3rem;">Skills — o que são</h2>
+      <p class="wide">Uma <em>skill</em> é um pacote modular — um arquivo <code>SKILL.md</code> com frontmatter (<code>name</code>, <code>description</code>, <code>user-invocable</code>, <code>argument-hint</code>, <code>agent</code>, <code>depends_on</code>) — que ensina um workflow específico ao agente <strong>sob demanda</strong>, em vez de carregar tudo de uma vez no contexto.</p>
+      <div class="grid3" style="margin-top:0.6rem;">
+        <div class="card">
+          <h3>Ativação</h3>
+          <p>Por invocação direta (<code>/nome-da-skill</code>) ou automaticamente, quando a descrição da skill casa com o pedido do usuário.</p>
+        </div>
+        <div class="card">
+          <h3>Onde moram</h3>
+          <p><code>.aiox-core/development/skills/</code> é a fonte de verdade; são projetadas para <code>.claude/skills/</code> — mesma lógica de portabilidade do Artigo XI.</p>
+        </div>
+        <div class="card">
+          <h3>Task é a lei</h3>
+          <p>Muitas "lean SDC skills" apenas ativam uma <em>task</em> <code>.md</code> — a skill é a casca; a task define o quê, os inputs/outputs e as pré-condições.</p>
+        </div>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">08</span><span>SKILLS · CONCEITO</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 09 — SKILLS: CATÁLOGO -->
+  <section class="sheet" id="s09">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Instaladas neste projeto</div>
+      <h2 style="font-size:1.9rem;margin-top:0.3rem;">Skills — catálogo</h2>
+      <div class="scrollx">
+        <table>
+          <thead><tr><th>Skill</th><th>Agente</th><th>O que faz</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><code>aiox-commit</code></td><td>—</td><td>Cria commit local convencional para o trabalho em curso. Nunca dá push.</td></tr>
+            <tr><td class="mono"><code>validate-story-draft</code></td><td>po</td><td>Valida um rascunho de story (Draft → Ready) via checklist de 10 pontos.</td></tr>
+            <tr><td class="mono"><code>develop-story</code></td><td>dev</td><td>Implementa a story (Ready → InProgress → pronta para review).</td></tr>
+            <tr><td class="mono"><code>review-story</code></td><td>qa</td><td>QA gate: veredito PASS / CONCERNS / FAIL / WAIVED.</td></tr>
+            <tr><td class="mono"><code>apply-qa-fixes</code></td><td>dev</td><td>Aplica os apontamentos do QA gate e devolve para nova revisão. Nunca se auto-aprova.</td></tr>
+            <tr><td class="mono"><code>close-story</code></td><td>po</td><td>Finaliza o "bookkeeping" de uma story já aprovada pelo QA. Não muda status de ciclo de vida.</td></tr>
+            <tr><td class="mono"><code>full-sdc</code></td><td>aiox-master</td><td>Orquestra o ciclo completo: validate → develop → review → close, numa story só.</td></tr>
+            <tr><td class="mono"><code>wave-execute</code></td><td>aiox-master</td><td>Executa uma "wave": DAG de várias stories em paralelo, disparando <code>full-sdc</code> por story.</td></tr>
+            <tr><td class="mono"><code>checklist-runner</code></td><td>—</td><td>Motor genérico para rodar qualquer checklist <code>.md</code>, em modo YOLO ou interativo.</td></tr>
+            <tr><td class="mono"><code>coderabbit-review</code></td><td>—</td><td>Execução unificada do CodeRabbit CLI via WSL, com loop de auto-correção (self-healing).</td></tr>
+            <tr><td class="mono"><code>architect-first</code></td><td>—</td><td>Filosofia "arquitetura perfeita, execução pragmática": design/documentação antes do código.</td></tr>
+            <tr><td class="mono"><code>synapse</code></td><td>—</td><td>Explica e gerencia o motor de contexto SYNAPSE (ver folha 10).</td></tr>
+            <tr><td class="mono"><code>tech-search</code></td><td>—</td><td>Pesquisa técnica profunda autocontida: WebSearch + WebFetch + workers Haiku.</td></tr>
+            <tr><td class="mono"><code>mcp-builder</code></td><td>—</td><td>Guia para construir servidores MCP de alta qualidade (Python/FastMCP ou Node/TS).</td></tr>
+            <tr><td class="mono"><code>skill-creator</code></td><td>—</td><td>Guia para criar (ou atualizar) novas skills.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">09</span><span>SKILLS · CATÁLOGO</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 10 — O CORE -->
+  <section class="sheet" id="s10">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Artigo I — CLI First</div>
+      <h2 style="font-size:1.9rem;margin-top:0.3rem;">O core — o motor por trás do CLI</h2>
+      <p class="wide">O <code>cli/</code> é uma casca fina; toda a inteligência vive em <code>.aiox-core/core/</code>. Alguns subsistemas centrais:</p>
+      <div class="grid3">
+        <div class="card"><h3>orchestration/</h3><p>master-orchestrator, workflow-executor, agent-invoker, wave-executor, gate-evaluator — decide quem executa cada task, quando e como.</p></div>
+        <div class="card"><h3>synapse/</h3><p>Motor de contexto (SYNAPSE): injeta regras a cada prompt via hook <code>UserPromptSubmit</code>, pipeline de 8 camadas (L0 Constitution → L7 Star-Commands), adaptando o volume ao "orçamento" de contexto (FRESH/MODERATE/DEPLETED/CRITICAL).</p></div>
+        <div class="card"><h3>ids/</h3><p>Incremental Decision System — aplica a hierarquia <strong>REUSE &gt; ADAPT &gt; CREATE</strong> através dos gates G1–G6, consultando o registry antes de criar algo novo.</p></div>
+        <div class="card"><h3>quality-gates/</h3><p>Os 3 níveis de gate: layer1-precommit, layer2-pr-automation, layer3-human-review.</p></div>
+        <div class="card"><h3>execution/</h3><p>parallel-executor, wave-executor, build-orchestrator, rate-limit-manager — execução paralela/autônoma de stories.</p></div>
+        <div class="card"><h3>permissions/</h3><p>operation-guard, path-guard, prompt-guard, ssrf-guard, dispatch-governance — a camada de segurança do framework.</p></div>
+        <div class="card"><h3>health-check/ · doctor/</h3><p>Alimenta <code>aiox doctor</code>: diagnostica a saúde da instalação com healers automáticos.</p></div>
+        <div class="card"><h3>registry/</h3><p><code>service-registry.json</code> — o registro de entidades que o IDS consulta para decidir reuse/adapt/create.</p></div>
+        <div class="card"><h3>graph-dashboard/</h3><p>Alimenta <code>aiox graph --deps</code>: visualização de dependências em ascii, json, html, mermaid ou dot.</p></div>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">10</span><span>O CORE</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 11 — OS 4 WORKFLOWS -->
+  <section class="sheet" id="s11">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Task-first, não agent-first</div>
+      <h2 style="font-size:1.9rem;margin-top:0.3rem;">Os 4 workflows principais</h2>
+      <p class="wide">Workflows são compostos por <em>tasks conectadas</em>, não por agentes conectados — a sequência e as regras vêm das definições de tasks; os agentes são apenas os executores padrão.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>1 · Story Development Cycle (SDC)</h3>
+          <p>Create (@sm) → Validate (@po, checklist 10 pts) → Implement (@dev, modos Interactive/YOLO/Pre-Flight) → QA Gate (@qa, 7 checks). É o workflow primário para todo desenvolvimento.</p>
+        </div>
+        <div class="card">
+          <h3>2 · QA Loop</h3>
+          <p>Ciclo iterativo: review → veredito → @dev corrige → re-review (máx. 5 vezes). Vereditos: APPROVE, REJECT, BLOCKED (escala imediatamente).</p>
+        </div>
+        <div class="card">
+          <h3>3 · Spec Pipeline</h3>
+          <p>Gather (@pm) → Assess (@architect) → Research (@analyst) → Write Spec (@pm) → Critique (@qa) → Plan (@architect). Classes de complexidade: SIMPLE (≤8), STANDARD (9–15), COMPLEX (≥16).</p>
+        </div>
+        <div class="card">
+          <h3>4 · Brownfield Discovery</h3>
+          <p>10 fases de avaliação de débito técnico em codebase existente — de <code>system-architecture.md</code> até o <code>TECHNICAL-DEBT-REPORT.md</code> e épicos prontos para desenvolvimento.</p>
+        </div>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">11</span><span>4 WORKFLOWS</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 12 — CRIANDO UM PROJETO -->
+  <section class="sheet" id="s12">
+    <div class="sheet-inner wide grid2">
+      <div>
+        <div class="eyebrow">Instalação</div>
+        <h2 style="font-size:1.9rem;margin-top:0.3rem;">Criando um projeto AIOX</h2>
+        <p class="wide">Pré-requisitos: Node.js 20+, npm, GitHub CLI (<code>gh</code>) e acesso a um agente de IA.</p>
+        <div class="pre">cd /caminho/do/seu/projeto
+npx aiox-core@latest install</div>
+        <p class="wide" style="margin-top:0.4rem;">O instalador é um wizard interativo que pergunta:</p>
+        <ul style="color:var(--ink-dim);max-width:56ch;">
+          <li><strong>Squads</strong> a instalar (hybrid-ops, expansion-creator, ...)</li>
+          <li><strong>IDEs</strong> a configurar (Claude Code, Cursor, Gemini CLI, ...)</li>
+          <li><strong>Sharding</strong>: documento único vs. multi-arquivo</li>
+        </ul>
+      </div>
+      <div>
+        <div class="eyebrow">Depois do install</div>
+        <div class="pre" style="margin-top:0.6rem;">seu-projeto/
+├── .aiox-core/     ✓ framework instalado
+├── .claude/        ✓ se Claude Code selecionado
+│   └── commands/AIOX/{agents,tasks}/*.md
+├── .cursor/        ✓ se Cursor selecionado
+└── squads/         ✓ squads selecionados</div>
+        <p style="margin-top:0.6rem;">Upgrade de instalação existente:</p>
+        <div class="pre">npx aiox-core@latest install --force-upgrade</div>
+        <p style="margin-top:0.5rem;">Fluxo de trabalho: <strong>Planejamento</strong> (analyst → pm → architect → ux-expert, na interface web) gera <code>docs/brief</code>, <code>docs/prd</code>, <code>docs/architecture</code>; depois <strong>Desenvolvimento</strong> (sm → dev → qa → po, na IDE) gera <code>docs/stories/*.story.md</code>.</p>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">12</span><span>CRIANDO UM PROJETO</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 13 — ONDE TUDO FICA -->
+  <section class="sheet" id="s13">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Mapa geral</div>
+      <h2 style="font-size:1.9rem;margin-top:0.3rem;">Onde tudo fica, dentro do seu projeto</h2>
+      <div class="pre">seu-projeto/
+├── .aiox-core/        → framework instalado: motor, agentes, tasks, skills
+├── .claude/ .codex/ .cursor/ .gemini/
+│   .antigravity/ .github/ .kimi/  → projeções por IDE (geradas — não
+│                                      editar itens de squad/skill à mão)
+├── squads/             → expansion packs instalados (fonte de verdade)
+├── docs/
+│   ├── brief/  prd/  architecture/  ux/   → saídas do Planejamento
+│   ├── stories/                            → histórias .story.md (Dev)
+│   └── qa/                                  → gates + relatórios CodeRabbit
+├── .ai/  .aiox/         → estado de runtime (debug-log, handoffs, decision-logs)
+└── src/  packages/  tests/ ...              → o código do seu produto</div>
+      <p class="wide" style="margin-top:0.6rem;">Regra prática: <code>.aiox-core/</code> e <code>squads/</code> são a <em>fonte de verdade</em>; tudo dentro de <code>.claude/</code>, <code>.codex/</code>, <code>.gemini/</code> etc. para itens de squad/skill é <em>derivado</em> — sincronizado a partir da fonte, nunca editado diretamente.</p>
+    </div>
+    <div class="title-block"><span class="tb-no">13</span><span>ONDE TUDO FICA</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 14 — O QUE SOBE PRO GIT -->
+  <section class="sheet" id="s14">
+    <div class="sheet-inner wide grid2">
+      <div>
+        <div class="eyebrow">Commit vs. gitignore</div>
+        <h2 style="font-size:1.9rem;margin-top:0.3rem;">O que sobe pro repositório</h2>
+        <p class="wide">Sim — <code>.aiox-core/</code> inteiro entra no commit (exceto <code>node_modules</code>). É a cópia versionada do framework naquele projeto: garante que todo o time e toda IDE usem a mesma versão e configuração.</p>
+        <table style="margin-top:0.4rem;">
+          <thead><tr><th><span class="tag ok">COMMITAR</span></th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><code>.aiox-core/</code> (sem node_modules)</td></tr>
+            <tr><td class="mono"><code>.claude/ .codex/ .cursor/ .gemini/ .antigravity/ .github/ .kimi/</code></td></tr>
+            <tr><td class="mono"><code>squads/</code></td></tr>
+            <tr><td class="mono"><code>docs/</code> (planejamento, stories, qa)</td></tr>
+            <tr><td class="mono"><code>.env.example</code>, <code>README.md</code>, <code>.gitignore</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <table style="margin-top:1.6rem;">
+          <thead><tr><th><span class="tag block">NUNCA COMMITAR</span></th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><code>.env</code>, <code>.env.*.local</code>, <code>*.key</code>, <code>*.pem</code></td></tr>
+            <tr><td class="mono"><code>node_modules/</code>, <code>dist/</code>, <code>build/</code>, <code>*.log</code>, <code>logs/</code></td></tr>
+            <tr><td class="mono"><code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code></td></tr>
+            <tr><td class="mono"><code>.aiox-core/local/</code></td></tr>
+            <tr><td class="mono"><code>.claude/settings.local.json</code></td></tr>
+            <tr><td class="mono"><code>.aiox/install-log.txt</code></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:0.6rem;">Tudo isso já vem pronto no <code>.gitignore</code> gerado pelo instalador — não precisa configurar manualmente.</p>
+      </div>
+    </div>
+    <div class="title-block"><span class="tb-no">14</span><span>GIT · O QUE SOBE</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+  <!-- 15 — REFERÊNCIA RÁPIDA -->
+  <section class="sheet" id="s15">
+    <div class="sheet-inner wide">
+      <div class="eyebrow">Fechamento</div>
+      <h2 style="font-size:2rem;margin-top:0.3rem;">Referência rápida</h2>
+      <div class="grid3">
+        <div class="card"><h3>Ativar</h3><p><code>@agente</code> para entrar no contexto de um agente; <code>*comando</code> para rodar um comando dele; <code>/skill</code> para invocar uma skill direto.</p></div>
+        <div class="card"><h3>Regra de ouro</h3><p>Toda mudança começa e termina numa <em>story</em>. Só <code>@devops</code> faz <code>git push</code> ou abre PR.</p></div>
+        <div class="card"><h3>Fonte de verdade</h3><p><code>squads/</code> e as skills em <code>.aiox-core/development/skills/</code> nunca se editam pela projeção (<code>.claude/</code> etc.) — sempre pela origem.</p></div>
+        <div class="card"><h3>Instalar / atualizar</h3><p><code>npx aiox-core@latest install</code> — e <code>--force-upgrade</code> para atualizar uma instalação existente.</p></div>
+        <div class="card"><h3>Diagnóstico</h3><p><code>aiox doctor</code> verifica a saúde da instalação; <code>aiox graph --deps</code> visualiza dependências.</p></div>
+        <div class="card"><h3>Onde ler mais</h3><p><code>.aiox-core/constitution.md</code> e <code>.aiox-core/user-guide.md</code> — as fontes originais deste guia.</p></div>
+      </div>
+      <footer class="end" style="margin-top:1.4rem;">Guia gerado a partir da instalação real em <code>teste_aiox/</code> — Constitution v1.1.0.</footer>
+    </div>
+    <div class="title-block"><span class="tb-no">15</span><span>REFERÊNCIA RÁPIDA</span><span class="tb-doc">AIOX-GUIA</span></div>
+  </section>
+
+</main>
+
+<script>
+(function(){
+  var toggle = document.getElementById('themeToggle');
+  var root = document.documentElement;
+  function apply(mode){
+    if(mode){ root.setAttribute('data-theme', mode); }
+    else { root.removeAttribute('data-theme'); }
+  }
+  var saved = null;
+  try{ saved = localStorage.getItem('aiox-guia-theme'); }catch(e){}
+  if(saved) apply(saved);
+  toggle.addEventListener('click', function(){
+    var current = root.getAttribute('data-theme');
+    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var effectiveDark = current ? current === 'dark' : prefersDark;
+    var next = effectiveDark ? 'light' : 'dark';
+    apply(next);
+    try{ localStorage.setItem('aiox-guia-theme', next); }catch(e){}
+  });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('#railnav a'));
+  var sections = links.map(function(a){ return document.getElementById(a.getAttribute('href').slice(1)); });
+
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      var idx = sections.indexOf(entry.target);
+      if(idx === -1) return;
+      if(entry.isIntersecting){
+        links.forEach(function(l){ l.classList.remove('active'); });
+        links[idx].classList.add('active');
+      }
+    });
+  }, { threshold: 0.55 });
+  sections.forEach(function(s){ if(s) io.observe(s); });
+
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('keydown', function(e){
+    if(['ArrowDown','ArrowRight','PageDown'].indexOf(e.key) === -1 &&
+       ['ArrowUp','ArrowLeft','PageUp'].indexOf(e.key) === -1) return;
+    var current = links.findIndex(function(l){ return l.classList.contains('active'); });
+    if(current === -1) current = 0;
+    var dir = ['ArrowDown','ArrowRight','PageDown'].indexOf(e.key) !== -1 ? 1 : -1;
+    var next = Math.min(sections.length - 1, Math.max(0, current + dir));
+    if(sections[next]){
+      e.preventDefault();
+      sections[next].scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
